@@ -28,6 +28,7 @@ class AttentionSelectorConfig(NamedTuple):
     use_sparse: bool = False
     use_mm_prefix: bool = False
     use_per_head_quant_scales: bool = False
+    use_linear_attn: bool = False
     attn_type: str = AttentionType.DECODER
 
     def __repr__(self):
@@ -55,6 +56,7 @@ def get_attn_backend(
     use_sparse: bool = False,
     use_mm_prefix: bool = False,
     use_per_head_quant_scales: bool = False,
+    use_linear_attn: bool = False,
     attn_type: str | None = None,
     num_heads: int | None = None,
 ) -> type[AttentionBackend]:
@@ -81,6 +83,7 @@ def get_attn_backend(
         use_sparse=use_sparse,
         use_mm_prefix=use_mm_prefix,
         use_per_head_quant_scales=use_per_head_quant_scales,
+        use_linear_attn=use_linear_attn,
         attn_type=attn_type or AttentionType.DECODER,
     )
 

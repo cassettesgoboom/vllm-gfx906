@@ -5,6 +5,7 @@
 from collections.abc import Iterable
 from itertools import islice
 
+import os
 import torch
 from einops import rearrange
 from torch import nn
@@ -390,6 +391,7 @@ class Qwen3NextGatedDeltaNet(nn.Module, MambaBase):
             if self.speculative_config
             else 0
         )
+        self._is_linear_attn_layer = True
 
         # QKV
         self.conv_dim = self.key_dim * 2 + self.value_dim
@@ -603,13 +605,18 @@ class Qwen3NextGatedDeltaNet(nn.Module, MambaBase):
             device=hidden_states.device,
         )
 
-        torch.ops.vllm.gdn_attention_core(
-            mixed_qkv,
-            b,
-            a,
-            core_attn_out,
-            self.prefix,
-        )
+        _fa_triton_saved = os.environ.pop("FLASH_ATTENTION_TRITON_AMD_ENABLE", None)
+        try:
+            torch.ops.vllm.gdn_attention_core(
+                mixed_qkv,
+                b,
+                a,
+                core_attn_out,
+                self.prefix,
+            )
+        finally:
+            if _fa_triton_saved is not None:
+                os.environ["FLASH_ATTENTION_TRITON_AMD_ENABLE"] = _fa_triton_saved
 
         # ============================================================
         # Part 3: Output Projection

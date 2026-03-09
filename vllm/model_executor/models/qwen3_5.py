@@ -27,6 +27,7 @@
 import typing
 from collections.abc import Callable, Iterable
 
+import os
 import torch
 from einops import rearrange
 from torch import nn
@@ -183,13 +184,18 @@ class Qwen3_5GatedDeltaNet(Qwen3NextGatedDeltaNet):
             device=hidden_states.device,
         )
 
-        torch.ops.vllm.gdn_attention_core(
-            mixed_qkv,
-            b,
-            a,
-            core_attn_out,
-            self.prefix,
-        )
+        _fa_triton_saved = os.environ.pop("FLASH_ATTENTION_TRITON_AMD_ENABLE", None)
+        try:
+            torch.ops.vllm.gdn_attention_core(
+                mixed_qkv,
+                b,
+                a,
+                core_attn_out,
+                self.prefix,
+            )
+        finally:
+            if _fa_triton_saved is not None:
+                os.environ["FLASH_ATTENTION_TRITON_AMD_ENABLE"] = _fa_triton_saved
 
         # ============================================================
         # Part 3: Output Projection

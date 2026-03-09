@@ -217,6 +217,14 @@ class Worker(WorkerBase):
 
     @instrument(span_name="Init device")
     def init_device(self):
+        # ── PATCH: Per-rank Triton cache directory ─────────────────────────────────
+        # Under TP>=2 with spawn workers, all ranks share the default Triton cache.
+        # Give each rank its own cache dir to eliminate JIT lock contention.
+        triton_cache = f"/tmp/vllm_triton_rank_{self.rank}"
+        os.makedirs(triton_cache, exist_ok=True)
+        os.environ["TRITON_CACHE_DIR"] = triton_cache
+        # ── END PATCH ──────────────────────────────────────────────────────────────
+
         if self.device_config.device_type == "cuda":
             # This env var set by Ray causes exceptions with graph building.
             os.environ.pop("NCCL_ASYNC_ERROR_HANDLING", None)

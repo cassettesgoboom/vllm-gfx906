@@ -285,6 +285,15 @@ class RocmPlatform(Platform):
         attn_selector_config: "AttentionSelectorConfig",
         num_heads: int | None = None,
     ) -> str:
+        # ── PATCH: Linear Attention Bypass ──────────────────────────────────────────
+        # Qwen3.5 uses GDN hybrid attention. Its linear layers use Triton kernels
+        # that conflict with classical standard Flash Attention kernels.
+        # We MUST NOT return a standard Attention backend here for linear layers.
+        if getattr(attn_selector_config, "use_linear_attn", False):
+            logger.info_once("Linear Attention requested; bypassing classical backends.")
+            return AttentionBackendEnum.NO_ATTENTION.get_path()
+        # ── END PATCH ──────────────────────────────────────────────────────────────
+
         from vllm._aiter_ops import rocm_aiter_ops
 
         block_size = attn_selector_config.block_size
